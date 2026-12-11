@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#047857">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<title>FlousPay</title>
+</head>
+<body class="booting">
+<div id="bootSplash" aria-hidden="true">
+  <img src="icon-192.png" width="68" height="68" alt="" style="border-radius:18px">
+  <div class="boot-spin" id="bootSpin"></div>
+  <div id="bootErrBox" hidden style="max-width:320px;padding:14px;text-align:center;font-size:.86rem;line-height:1.5;color:#e8f0ed">
+    <div id="bootErrMsg" style="margin-bottom:12px;opacity:.9"></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button type="button" id="bootRetryBtn" style="padding:9px 14px;border-radius:10px;border:0;background:#047857;color:#fff;font-weight:700;cursor:pointer">إعادة المحاولة</button>
+      <button type="button" id="bootResetCacheBtn" style="padding:9px 14px;border-radius:10px;border:1px solid #34d399;background:transparent;color:#34d399;font-weight:700;cursor:pointer">تحديث ومسح الكاش</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var box=document.getElementById("bootErrBox"),msgEl=document.getElementById("bootErrMsg"),spin=document.getElementById("bootSpin");
+  function showErr(txt){
+    if(window.__FLOUSPAY_BOOTED__) return;
+    if(spin) spin.style.display="none";
+    if(msgEl) msgEl.textContent=txt||"تعذّر تشغيل التطبيق. اضغط تحديث ومسح الكاش.";
+    if(box) box.hidden=false;
+  }
+  window.__fpShowBootError=showErr;
+  window.addEventListener("error",function(e){if(!window.__FLOUSPAY_BOOTED__) showErr((e&&e.message)||"تعذر تحميل ملفات التطبيق");});
+  window.addEventListener("unhandledrejection",function(e){if(!window.__FLOUSPAY_BOOTED__) showErr((e&&e.reason&&(e.reason.message||e.reason))||"تعذر تشغيل التطبيق");});
+  window.__fpBootTimer=setTimeout(function(){
+    if(!window.__FLOUSPAY_BOOTED__&&document.body.classList.contains("booting")){
+      showErr("استغرق التحميل وقتاً أطول من المعتاد. تأكد من رفع جميع المجلدات (ui و vendor) أو اضغط تحديث ومسح الكاش.");
+    }
+  },9000);
+  var r=document.getElementById("bootRetryBtn"),c=document.getElementById("bootResetCacheBtn");
+  if(r) r.onclick=function(){location.reload();};
+  if(c) c.onclick=function(){
+    var jobs=[];
+    if("serviceWorker" in navigator){jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(x){return x.unregister();}));}).catch(function(){}));}
+    if("caches" in window){jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).catch(function(){}));}
+    Promise.all(jobs).finally(function(){location.reload();});
+  };
+})();
+</script>
+<main>
+  <header class="top">
+    <h1 class="brand"><img id="lg" src="icon-192.png" alt="FlousPay" width="30" height="30"><span data-i="title">FlousPay</span></h1>
+    <div class="ctl">
+      <button class="ic syn-btn" id="syn" hidden type="button" aria-label="Sync"></button>
+      <button class="ic ic-btn adv-btn" id="bAdvisor" type="button" aria-label="المستشار المالي"><span id="bAdvisorIc"></span><span class="adv-dot" id="bAdvisorDot" hidden></span></button>
+      <button class="ic ic-btn" id="bEye" type="button" aria-label="Privacy blur"></button>
+      <div class="lm">
+        <button class="ic ic-btn" id="bMenu" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false">⋮</button>
+        <div class="lml menu-pop" id="menuList" hidden role="menu">
+          <button type="button" data-setsec="detApp" role="menuitem" data-i="setApp"></button>
+          <button type="button" data-setsec="detAcc" role="menuitem" data-i="setAcc"></button>
+          <button type="button" data-setsec="detBud" role="menuitem" data-i="setBud"></button>
+          <button type="button" data-setsec="detSec" role="menuitem" data-i="setSec"></button>
+          <button type="button" data-setsec="detCld" role="menuitem" data-i="setCld"></button>
+          <hr class="menu-div">
+          <button type="button" id="mHelp" role="menuitem" data-i="mHelpCenter"></button>
+          <button type="button" id="mPrivacy" role="menuitem" data-i="mPrivacyPolicy"></button>
+          <button type="button" id="mCopyright" role="menuitem" data-i="mCopyright"></button>
+          <div class="menu-ver" aria-hidden="true">FlousPay v13.0</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="nt"></div>
+
+  <!-- BUDGET TAB -->
+  <section class="sec on" id="s-b">
+    <div id="al"></div>
+    <div id="advUrgentSlot"></div>
+
+    <div class="card" id="wl"></div>
+
+    <div class="card hero-card" id="heroCard">
+      <div class="hero-top">
+        <div class="mon-nav">
+          <button type="button" class="ic mon-step" id="bMonPrev" aria-label="Previous month"></button>
+          <input type="month" id="mon" aria-label="Month">
+          <button type="button" class="ic mon-step" id="bMonNext" aria-label="Next month"></button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="pill-badge" id="earlyCycleBadge" hidden data-i="earlyCycleBadge"></span>
+          <button type="button" class="btn g hero-cfg" id="bOpenBudget" data-i="bBudgetBtn"></button>
+        </div>
+      </div>
+
+      <div class="hero-nw" id="heroNw"></div>
+
+      <div class="grid hero-stats">
+        <div class="stat"><small data-i="sI"></small><b class="nm" id="sI">0</b></div>
+        <div class="stat"><small data-i="sE"></small><b class="nm" id="sE">0</b></div>
+        <div class="stat"><small data-i="sR"></small><b class="nm" id="sR">0</b></div>
+      </div>
+
+      <div class="hero-pb">
+        <div class="row" style="border:0;padding:0"><span data-i="use"></span><b class="nm" id="pct">0%</b></div>
+        <div class="pb"><i id="pbar"></i></div>
+        <div class="mu" id="pmsg"></div>
+      </div>
+
+      <div class="hero-daily" id="daily"></div>
+    </div>
+
+    <div class="card qb-card" id="qbCard" hidden>
+      <div class="row" style="border:0;padding:0 0 8px">
+        <h2 data-i="quick" style="margin:0"></h2>
+        <button type="button" class="ic" id="bQE" aria-label="edit">✏️</button>
+      </div>
+      <div class="qb-scroll" id="qb"></div>
+    </div>
+
+    <button type="button" id="bNew" hidden data-i="newE"></button>
+
+    <div class="card analytics-card" id="analyticsCard">
+      <div class="health-strip" id="healthStrip"></div>
+      <div class="analytics-tabs" id="analyticsTabs" role="tablist">
+        <button type="button" class="on" data-an="pie" role="tab" data-i="anPie"></button>
+        <button type="button" data-an="sk" role="tab" data-i="anFlow"></button>
+        <button type="button" data-an="yc" role="tab" data-i="anYear"></button>
+        <button type="button" data-an="nw" role="tab" data-i="anWealth"></button>
+        <button type="button" data-an="ins" role="tab" data-i="anIns"></button>
+      </div>
+      <div class="an-pane on" data-an-pane="pie">
+        <div id="pie"></div>
+        <div class="ins-blk" id="fixFlex"></div>
+      </div>
+      <div class="an-pane" data-an-pane="sk">
+        <div id="sk"></div>
+        <div class="ins-blk" id="catDelta"></div>
+      </div>
+      <div class="an-pane" data-an-pane="yc"><div id="yc"></div></div>
+      <div class="an-pane" data-an-pane="nw">
+        <div class="ins-blk" id="nwChart"></div>
+        <div class="ins-blk" id="cfChart"></div>
+      </div>
+      <div class="an-pane" data-an-pane="ins">
+        <div class="ins-blk" id="paceChart"></div>
+        <div class="ins-blk" id="wkChart"></div>
+        <div class="ins-blk" id="fc"></div>
+        <div class="ins-blk" id="mm"></div>
+        <div class="ins-blk" id="st"></div>
+      </div>
+    </div>
+
+    <div class="card txlog-card" id="txLogCard">
+      <button type="button" class="txlog-trigger" id="bOpenTxLog">
+        <div class="txlog-trigger-main">
+          <span class="txlog-trigger-ic" aria-hidden="true">🧾</span>
+          <div class="txlog-trigger-txt">
+            <b data-i="monExp"></b>
+            <small class="mu" data-i="txLogTap"></small>
+          </div>
+        </div>
+        <div class="txlog-trigger-end">
+          <span class="pill-badge nm" id="txLogSummary">0</span>
+          <span class="txlog-chev" aria-hidden="true">▾</span>
+        </div>
+      </button>
+      <button type="button" class="ic txlog-clear-btn" id="bClearTxFilter" hidden aria-label="Clear filter">✕</button>
+    </div>
+
+    <div class="simple-mode-bar" id="simpleModeBar">
+      <span class="mu" data-i="simpleModeBanner"></span>
+      <button type="button" class="btn g" id="bExitSimpleMode" data-i="simpleModeSwitchPro"></button>
+    </div>
+  </section>
+
+  <!-- DEBTS & LENT TAB -->
+  <section class="sec" id="s-d">
+    <div class="seg2" id="dm">
+      <button type="button" data-dm="owe" data-i="dmOwe"></button>
+      <button type="button" data-dm="lent" data-i="dmLent"></button>
+    </div>
+    <div id="dtop"></div>
+    <div class="card">
+      <h2 id="hD"></h2>
+      <form class="f" id="fd">
+        <div class="w"><label for="dN" data-i="dN"></label><input id="dN" required></div>
+        <div><label for="dT" id="lT"></label><input type="number" id="dT" required min="1" step="0.01" inputmode="decimal"></div>
+        <div id="dPW"><label for="dP" id="lP"></label><input type="number" id="dP" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div id="dCurWrap"><label for="dCur" data-i="sCur"></label><select id="dCur"></select></div>
+        <div id="dAprWrap"><label for="dApr" data-i="dAprLbl"></label><input type="number" id="dApr" min="0" max="200" step="0.1" value="0" inputmode="decimal"></div>
+        <div id="dMinPayWrap"><label for="dMinPay" data-i="dMinPayLbl"></label><input type="number" id="dMinPay" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div class="w" id="dModeRecBox">
+          <label class="sw" style="margin:0"><input type="checkbox" id="dModeRec"> <span data-i="dModeRecLbl"></span></label>
+        </div>
+        <div class="w" id="dRecAccWrap" hidden><label for="dRecAcc" data-i="dRecAccLbl"></label><select id="dRecAcc"></select></div>
+        <div class="w"><label for="dO" data-i="dO"></label><input id="dO"></div>
+        <div class="w" id="dDuW"><label for="dDu" data-i="dDue"></label><input type="date" id="dDu"></div>
+        <div class="w"><button type="submit" class="btn" id="bAd" style="width:100%"></button></div>
+      </form>
+    </div>
+    <div id="dl"></div>
+  </section>
+
+  <!-- COMBINED GOALS & FIXED SWITCHER -->
+  <div class="seg2 xg-bar" id="xgBar" hidden>
+    <button type="button" data-xg="x" class="on" data-i="tx"></button>
+    <button type="button" data-xg="g" data-i="tg"></button>
+  </div>
+
+  <!-- FIXED COSTS TAB -->
+  <section class="sec" id="s-x">
+    <div class="card">
+      <h2 data-i="addX"></h2>
+      <form class="f" id="ff">
+        <div><label for="xN" data-i="xN"></label><input id="xN" required data-p="xPh"></div>
+        <div><label for="xA" data-i="amtS"></label><input type="number" id="xA" required min="0.01" step="0.01" inputmode="decimal"></div>
+        <div class="w">
+          <label for="xC" data-i="cat"></label>
+          <div class="mi" style="margin-top:0">
+            <select id="xC"></select>
+            <button type="button" class="btn g" data-nc="xC" data-i="newCat"></button>
+          </div>
+        </div>
+        <div><label for="xFreq" data-i="xFreq"></label><select id="xFreq"></select></div>
+        <div><label for="xD" data-i="xDay"></label><input type="number" id="xD" min="1" max="31" step="1" inputmode="numeric" placeholder="—"></div>
+        <div class="w"><label for="xW" data-i="wal"></label><select id="xW"></select></div>
+        <div class="w"><button type="submit" class="btn" style="width:100%" data-i="save"></button></div>
+      </form>
+    </div>
+    <div class="card">
+      <div id="xl"></div>
+      <div class="row"><b data-i="total"></b><b class="nm" id="xT"></b></div>
+      <button type="button" class="btn" id="bApply" style="width:100%;margin-top:8px" data-i="apply"></button>
+    </div>
+  </section>
+
+  <!-- SAVINGS GOALS TAB -->
+  <section class="sec" id="s-g">
+    <div class="card">
+      <h2 data-i="addG"></h2>
+      <form class="f" id="fg">
+        <div class="w"><label for="gN" data-i="gN"></label><input id="gN" required data-p="gPh"></div>
+        <div><label for="gT" data-i="gT"></label><input type="number" id="gT" required min="1" step="0.01" inputmode="decimal"></div>
+        <div><label for="gS" data-i="gS"></label><input type="number" id="gS" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div><label for="gPrio" data-i="gPrioLbl"></label><select id="gPrio"><option value="high" data-i="prioHigh"></option><option value="medium" selected data-i="prioMed"></option><option value="low" data-i="prioLow"></option></select></div>
+        <div><label for="gDate" data-i="obGoalDate"></label><input type="date" id="gDate"></div>
+        <div class="w"><label for="gAcc" data-i="wal"></label><select id="gAcc"></select></div>
+        <div class="w"><button type="submit" class="btn" style="width:100%" data-i="addGb"></button></div>
+      </form>
+    </div>
+    <div id="seasonalPanel"></div>
+    <div id="gl"></div>
+  </section>
+
+  <!-- CALENDAR TAB -->
+  <section class="sec" id="s-c">
+    <div class="card" id="cal"></div>
+    <div id="dueL"></div>
+  </section>
+
+  <!-- SETTINGS TAB (Dedicated Single-Section Views Opened from Menu) -->
+  <section class="sec" id="s-s">
+    <div class="set-back" id="sBackBar">
+      <button type="button" class="btn g set-back-btn" id="bSetBack"></button>
+      <h2 id="setSecTitle" style="margin:0" data-i="ts"></h2>
+    </div>
+
+    <div class="card set-panel" id="detApp" hidden>
+      <div class="f">
+        <div><label for="setLangSel" data-i="mLang"></label><select id="setLangSel"></select></div>
+        <div><label for="setThemeSel" data-i="langInputAppearance"></label><select id="setThemeSel"></select></div>
+        <div class="w">
+          <label for="setExpModeSel" data-i="expModeLbl"></label>
+          <select id="setExpModeSel"></select>
+          <div class="mu" id="expModeHint" style="margin-top:4px"></div>
+        </div>
+      </div>
+      <hr class="det-sep">
+      <h3 data-i="langInputVoice" style="margin-top:0"></h3>
+      <div class="info-blk" style="margin-bottom:0">
+        <div class="row" style="border:0;padding:0 0 8px">
+          <span class="mu" data-i="langInputVoiceCode"></span>
+          <b class="nm" id="detVoiceLoc" dir="ltr"></b>
+        </div>
+        <div class="bar" style="margin:0">
+          <button type="button" class="btn" id="detVoiceTest" data-i="langInputVoiceBtn"></button>
+          <button type="button" class="btn g" id="detQuickEdit" data-i="langInputQuickBtn" hidden></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card set-panel" id="detAcc" hidden>
+      <h3 data-i="sCur" style="margin-top:0"></h3>
+      <div class="mi" style="margin-top:0">
+        <select id="sCur"></select>
+        <input id="sCurX" maxlength="6" dir="ltr" data-p="sCurX" style="width:140px">
+      </div>
+      <div id="ratesBox" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card set-panel" id="detBud" hidden>
+      <h3 data-i="budgetMode" style="margin-top:0"></h3>
+      <div class="bud-choices" id="budModeList">
+        <button type="button" class="bud-choice" id="bModeSmart60" data-budmode="smart60">
+          <div class="bud-choice-hd"><b data-i="modeSmart60Title"></b><span class="pill-badge nm">50/20/30</span></div>
+          <span class="bud-choice-desc" data-i="modeSmart60Desc"></span>
+        </button>
+        <button type="button" class="bud-choice" id="bModeCustomSplit" data-budmode="custom">
+          <div class="bud-choice-hd"><b data-i="modeCustomTitle"></b><span class="pill-badge nm" id="budCustomBadge">50/25/25</span></div>
+          <span class="bud-choice-desc" data-i="modeCustomDesc"></span>
+        </button>
+        <button type="button" class="bud-choice" id="bModeEnv" data-budmode="envelope">
+          <div class="bud-choice-hd"><b data-i="modeEnvTitle"></b></div>
+          <span class="bud-choice-desc" data-i="modeEnvDesc"></span>
+        </button>
+      </div>
+
+      <div class="info-blk" id="budSmartSummaryBox" style="margin-top:10px;margin-bottom:0">
+        <div class="row" style="border:0;padding:0 0 6px">
+          <span class="mu" data-i="budCurRule"></span>
+          <b class="nm" id="budSmartSplitTxt">50% / 20% / 30%</b>
+        </div>
+        <div class="split-bar-vis" style="margin-bottom:0" aria-hidden="true">
+          <i id="budSmartBar0" style="width:50%;background:var(--pr)"></i>
+          <i id="budSmartBar1" style="width:20%;background:var(--ok)"></i>
+          <i id="budSmartBar2" style="width:30%;background:var(--gold)"></i>
+        </div>
+      </div>
+
+      <div class="bud-custom-panel" id="budCustomPanel" hidden>
+        <div class="row" style="border:0;padding:0 0 8px">
+          <b data-i="customSplitTitle"></b>
+          <div style="display:flex;align-items:center;gap:8px">
+            <b class="nm" id="budActiveSplitTxt" style="color:var(--pr)">50% / 25% / 25%</b>
+            <button type="button" class="ic" id="csX" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="mu" data-i="customSplitPresets" style="margin-bottom:6px"></div>
+        <div class="split-presets" id="csPresets">
+          <button type="button" data-preset="50,20,30" data-i="presetBalanced"></button>
+          <button type="button" data-preset="50,25,25" data-i="presetFifty25"></button>
+          <button type="button" data-preset="50,30,20" data-i="presetSave"></button>
+          <button type="button" data-preset="60,20,20" data-i="presetClassic"></button>
+          <button type="button" data-preset="50,35,15" data-i="presetDebt"></button>
+        </div>
+
+        <div class="split-bar-vis" aria-hidden="true">
+          <i id="csBar0" style="width:50%;background:var(--pr)"></i>
+          <i id="csBar1" style="width:25%;background:var(--ok)"></i>
+          <i id="csBar2" style="width:25%;background:var(--gold)"></i>
+        </div>
+
+        <div class="split-slider-row">
+          <div class="split-slider-hd">
+            <label for="csS0" data-i="r1"></label>
+            <div class="mi" style="margin:0"><input type="number" id="csN0" min="0" max="100" step="1" inputmode="numeric" style="width:74px;padding:6px"><span>%</span></div>
+          </div>
+          <input type="range" id="csS0" min="0" max="100" step="1" class="split-range">
+        </div>
+
+        <div class="split-slider-row">
+          <div class="split-slider-hd">
+            <label for="csS1" data-i="r2"></label>
+            <div class="mi" style="margin:0"><input type="number" id="csN1" min="0" max="100" step="1" inputmode="numeric" style="width:74px;padding:6px"><span>%</span></div>
+          </div>
+          <input type="range" id="csS1" min="0" max="100" step="1" class="split-range">
+        </div>
+
+        <div class="split-slider-row">
+          <div class="split-slider-hd">
+            <label for="csS2" data-i="r3"></label>
+            <div class="mi" style="margin:0"><input type="number" id="csN2" min="0" max="100" step="1" inputmode="numeric" style="width:74px;padding:6px"><span>%</span></div>
+          </div>
+          <input type="range" id="csS2" min="0" max="100" step="1" class="split-range">
+        </div>
+
+        <label class="sw" style="margin:8px 0"><input type="checkbox" id="csAutoBal" checked> <span data-i="customSplitAutoBal"></span></label>
+
+        <div class="row"><b data-i="total"></b><b class="nm" id="csSum">100%</b></div>
+
+        <div class="info-blk" style="margin-top:8px;margin-bottom:0">
+          <div class="mu" data-i="customSplitLive" style="margin-bottom:6px"></div>
+          <div id="csLiveBox"></div>
+        </div>
+
+        <div class="mi" style="margin-top:10px">
+          <button type="button" class="btn" id="csSave" style="flex:1" data-i="save"></button>
+          <button type="button" class="btn g" id="csCancel" data-i="cancel"></button>
+        </div>
+      </div>
+
+      <div class="bud-env-box" id="budEnvOptionsBox" hidden>
+        <div class="row" style="border:0;padding:0 0 8px">
+          <label class="sw" style="margin:0"><input type="checkbox" id="envRollover"> <span data-i="envRollover"></span></label>
+          <button type="button" class="ic" id="budEnvX" aria-label="Close">✕</button>
+        </div>
+        <div id="ruleEnvHost"></div>
+        <button type="button" class="btn" id="budEnvDone" style="width:100%;margin-top:8px" data-i="envSaveAllClose"></button>
+      </div>
+
+      <hr class="det-sep">
+      <div class="f bud-salary-grid">
+        <div>
+          <label for="sPd" data-i="sPay"></label>
+          <select id="sPd"></select>
+        </div>
+        <div id="incWrap">
+          <label for="inc" id="incLbl" data-i="sMonInc"></label>
+          <div class="mi" style="margin-top:0;flex-wrap:wrap">
+            <input type="number" id="inc" inputmode="decimal" min="0" placeholder="0" style="flex:1;width:auto;min-width:90px" hidden>
+            <select id="incAcc" hidden aria-label="Account" style="width:auto;max-width:140px"></select>
+            <button type="button" class="btn g" id="bSaveInc" hidden data-i="save"></button>
+            <button type="button" class="btn g bud-inc-btn" id="bNewIncome">
+              <span class="nm" id="budIncVal"></span>
+              <span data-i="addIncomeBtn"></span>
+            </button>
+            <button type="button" class="ic" id="bEditSingleInc" hidden aria-label="Edit">✏️</button>
+          </div>
+        </div>
+      </div>
+      <div class="mu" data-i="sPayH" style="margin-top:6px"></div>
+
+      <label class="sw" style="margin-top:10px"><input type="checkbox" id="autoSalOn"> <span data-i="autoSalToggle"></span></label>
+      <div class="bud-autosal-box" id="autoSalBox" hidden>
+        <div class="f">
+          <div><label for="autoSalAmt" data-i="autoSalAmt"></label><input type="number" id="autoSalAmt" min="0" step="1" inputmode="decimal" placeholder="0"></div>
+          <div><label for="autoSalAcc" data-i="autoSalAcc"></label><select id="autoSalAcc"></select></div>
+        </div>
+        <button type="button" class="btn g" id="bSaveAutoSal" style="width:100%;margin-top:8px" data-i="save"></button>
+      </div>
+
+      <div class="row" style="margin-top:8px">
+        <label for="paySelfPct" style="margin:0" data-i="paySelfPctLbl"></label>
+        <div class="mi" style="margin:0">
+          <input type="number" id="paySelfPct" min="0" max="50" step="1" value="15" style="width:74px">
+          <span>%</span>
+        </div>
+      </div>
+
+      <hr class="det-sep">
+      <div id="livingProfileBox"></div>
+
+      <hr class="det-sep">
+      <div id="healthLimitsBox"></div>
+
+      <hr class="det-sep">
+      <h3 data-i="capH"></h3>
+      <div class="mu" data-i="capHint"></div>
+      <div id="capL"></div>
+    </div>
+
+    <div class="card set-panel" id="detSec" hidden>
+      <div class="mu" id="pinS" style="margin-bottom:6px"></div>
+      <div id="pCurW" hidden><label for="pCur" data-i="pinCur"></label><input type="password" id="pCur" autocomplete="off"></div>
+      <div class="f">
+        <div><label for="pN" data-i="pinNew"></label><input type="password" id="pN" autocomplete="new-password"></div>
+        <div><label for="pC" data-i="pinCfm"></label><input type="password" id="pC" autocomplete="new-password"></div>
+      </div>
+      <div class="bar" style="margin-top:8px">
+        <button type="button" class="btn" id="pOn" data-i="pinOn"></button>
+        <button type="button" class="btn" id="pChg" data-i="pinChg" hidden></button>
+        <button type="button" class="btn g" id="pOff" data-i="pinOff" hidden></button>
+      </div>
+      <div id="recActions" hidden class="bar" style="margin-top:6px">
+        <button type="button" class="btn g" id="bGenRec" data-i="recNew"></button>
+        <button type="button" class="btn g" id="bLockNow" data-i="mLock"></button>
+        <span class="mu" id="recVerifyBadge"></span>
+      </div>
+      <div id="bioW" hidden style="margin-top:8px">
+        <div class="row" style="border:0;padding:0">
+          <label class="sw" style="margin:0"><input type="checkbox" id="bioCk"> <span data-i="bioL"></span></label>
+          <span class="pill-badge" id="bioModeBadge" hidden></span>
+        </div>
+      </div>
+      <div class="mu" data-i="pinNote" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card set-panel" id="detCld" hidden>
+      <div id="clC">
+        <h3 data-i="cl_h" style="margin-top:0"></h3>
+        <div id="clB"></div>
+        <div class="mu" data-i="cl_hint" style="margin-top:6px"></div>
+      </div>
+
+      <div id="storageStatusBox" style="margin:10px 0"></div>
+
+      <div class="cld-box">
+        <div class="row" style="border:0;padding:0">
+          <b data-i="auditBtnLbl"></b>
+          <button type="button" class="btn g" id="bAuditLedger" data-i="auditRunBtn"></button>
+        </div>
+        <div id="auditResultBox" class="mu" style="margin-top:6px" hidden></div>
+      </div>
+
+      <div class="cld-box">
+        <div class="row" style="border:0;padding:0 0 6px">
+          <h3 data-i="cldReportH" style="margin:0"></h3>
+          <input type="month" id="cldReportMon" aria-label="Report month" style="width:auto;min-width:136px;padding:6px 8px;font-size:.85rem">
+        </div>
+        <div class="bar" style="margin:0">
+          <button type="button" class="btn" id="bCldReportDl" style="flex:1" data-i="cldReportDl"></button>
+          <button type="button" class="btn g" id="bCldReportPrint" data-i="cldReportPrint"></button>
+        </div>
+      </div>
+
+      <details class="cld-acc" id="cldBackupAcc">
+        <summary>
+          <div class="cld-acc-hd">
+            <b data-i="cldBackupAcc"></b>
+            <small class="mu" data-i="cldBackupAccSub"></small>
+          </div>
+        </summary>
+        <div class="cld-acc-body">
+          <div class="cld-actions-grid">
+            <button type="button" class="btn g" id="bBak" data-i="bak"></button>
+            <button type="button" class="btn g" id="bRes" data-i="res"></button>
+            <button type="button" class="btn g" id="bCsv" data-i="csv"></button>
+            <button type="button" class="btn g" id="bImportCsv" data-i="csvImportBtn"></button>
+          </div>
+          <input type="file" id="fRes" accept=".json,application/json" hidden>
+
+          <details class="cld-sub-acc" id="cldLocalAcc">
+            <summary>
+              <span data-i="cldLocalAcc"></span>
+              <span class="pill-badge nm" id="bkCountBadge">0</span>
+            </summary>
+            <div class="cld-sub-body">
+              <button type="button" class="btn g" id="bCreateBak" data-i="bkCreate" style="width:100%;margin-bottom:8px"></button>
+              <div id="bkList"></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="cld-acc is-danger" id="cldDangerAcc">
+        <summary><b data-i="cldDangerAcc"></b></summary>
+        <div class="cld-acc-body">
+          <button type="button" class="btn rb" id="bRst" style="margin-top:0" data-i="rst"></button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- DEDICATED FINANCIAL ADVISOR TAB (Opened from Header Lightbulb) -->
+  <section class="sec" id="s-adv">
+    <div class="set-back" id="advBackBar">
+      <button type="button" class="btn g set-back-btn" id="bAdvBack"></button>
+      <div class="adv-page-title">
+        <span id="advTitleIc" aria-hidden="true"></span>
+        <h2 style="margin:0" data-i="advTitle"></h2>
+      </div>
+    </div>
+    <div id="advContent"></div>
+  </section>
+</main>
+
+<!-- FIXED BOTTOM NAVIGATION + DOCKED FAB CAPSULE -->
+<nav class="tabs bnav" id="tabs" aria-label="Main navigation">
+  <button type="button" data-t="b" class="on"><span class="tab-ic" data-icon="budget"></span><span class="tab-tx" data-i="tb"></span></button>
+  <button type="button" data-t="d"><span class="tab-ic" data-icon="debts"></span><span class="tab-tx" data-i="td"></span></button>
+  <button type="button" data-t="xg"><span class="tab-ic" data-icon="goals"></span><span class="tab-tx" data-i="txg"></span></button>
+  <button type="button" data-t="c"><span class="tab-ic" data-icon="calendar"></span><span class="tab-tx" data-i="tc"></span></button>
+</nav>
+
+<div class="bnav-fab" id="bnavFab">
+  <button type="button" class="fab-add" id="bFabAdd" aria-label="Add transaction"></button>
+  <button type="button" class="fab-mic" id="bMic" aria-label="Voice input"></button>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<!-- LOCK SCREEN (6-DIGIT PIN OR PASSWORD + BIOMETRICS + RECOVERY) -->
+<div id="lock" hidden>
+  <img src="icon-192.png" width="64" height="64" alt="" style="border-radius:16px">
+  <h2 data-i="pinEnter"></h2>
+  <div class="dots" id="lkD"></div>
+  <div class="mu" id="lkM" role="alert" style="min-height:1.2em"></div>
+  <div class="kp" id="kp">
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+    <span></span><button type="button" data-k="0">0</button><button type="button" data-k="b" aria-label="Backspace">⌫</button>
+  </div>
+  <form id="fLkPw" style="width:min(100%,300px)">
+    <div id="lkPwWrap" hidden class="mi" style="margin-top:0">
+      <input type="password" id="lkPw" autocomplete="current-password" style="flex:1">
+      <button type="submit" class="btn" data-i="unlock"></button>
+    </div>
+  </form>
+  <div class="bar" style="justify-content:center;margin:0">
+    <button type="button" class="btn g" id="lkModeBtn" data-i="usePassword"></button>
+    <button type="button" class="btn g" id="lkB" hidden>👆 <span data-i="bioU"></span></button>
+  </div>
+  <button type="button" class="btn g" id="lkF" data-i="pinForgot"></button>
+</div>
+
+<div id="ob" hidden></div>
+<div id="rp"></div>
+
+<!-- DIALOGS -->
+<dialog id="dBudget" class="sheet">
+  <div class="row" style="border:0;padding:0 0 10px">
+    <h2 style="margin:0" data-i="bBudgetBtn"></h2>
+    <button type="button" class="ic" id="dBudgetX" aria-label="Close">✕</button>
+  </div>
+  <div id="ruleSplitHost"><div class="card" id="rule"></div></div>
+  <div class="card" id="cp"></div>
+  <button type="button" class="btn" id="bClose" style="width:100%;margin-bottom:12px" data-i="close"></button>
+  <div class="card">
+    <h2 data-i="arch"></h2>
+    <button type="button" class="btn g" id="bPdf" data-i="pdfB" style="margin-bottom:8px;width:100%"></button>
+    <div id="ar"></div>
+  </div>
+</dialog>
+
+<dialog id="dTxLog" class="sheet txlog-sheet">
+  <div class="row" style="border:0;padding:0 0 8px">
+    <div>
+      <h2 style="margin:0" data-i="monExp"></h2>
+      <span class="mu nm" id="qMeta"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button type="button" class="btn g" id="bTxLogImportCsv" data-i="csvBtnLbl" style="padding:5px 9px;font-size:.76rem;min-height:34px">📥 CSV</button>
+      <button type="button" class="ic" id="dTxLogX" aria-label="Close">✕</button>
+    </div>
+  </div>
+  <div class="txlog-filters">
+    <input id="qS" type="search" data-p="sQ">
+    <select id="qF"></select>
+    <select id="qAcc"></select>
+  </div>
+  <div class="txlog-body" id="el"></div>
+</dialog>
+
+<dialog id="dAE" class="sheet">
+  <form class="f" id="fe">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="addE"></h2>
+      <button type="button" class="ic" id="aeX" aria-label="Close">✕</button>
+    </div>
+    <div class="w">
+      <div class="seg2 tx-pills" id="eTypePills">
+        <button type="button" class="on" data-txtype="expense" data-i="txExpense"></button>
+        <button type="button" data-txtype="income" data-i="txIncome"></button>
+        <button type="button" data-txtype="transfer" data-i="txTransfer"></button>
+      </div>
+      <select id="eType" hidden>
+        <option value="expense" data-i="txExpense"></option>
+        <option value="income" data-i="txIncome"></option>
+        <option value="transfer" data-i="txTransfer"></option>
+      </select>
+    </div>
+    <div class="w amt-hero">
+      <label for="eA" data-i="amt"></label>
+      <input type="number" id="eA" required min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">
+      <div class="amt-chips" id="eAmtChips">
+        <button type="button" class="amt-chip nm" data-amt="10">10</button>
+        <button type="button" class="amt-chip nm" data-amt="20">20</button>
+        <button type="button" class="amt-chip nm" data-amt="50">50</button>
+        <button type="button" class="amt-chip nm" data-amt="100">100</button>
+        <button type="button" class="amt-chip nm" data-amt="200">200</button>
+        <button type="button" class="amt-chip nm" data-amt="500">500</button>
+      </div>
+    </div>
+    <div class="w" id="eCatWrap">
+      <div class="row" style="border:0;padding:0 0 4px">
+        <label for="eC" data-i="cat" style="margin:0"></label>
+        <button type="button" class="btn g" data-nc="eC" data-i="newCat" style="padding:3px 8px;font-size:.76rem"></button>
+      </div>
+      <div class="cat-grid" id="eCatGrid"></div>
+      <select id="eC" class="cat-sel-sync"></select>
+    </div>
+    <div>
+      <label for="eW" data-i="wal"></label>
+      <select id="eW"></select>
+      <div class="mu nm" id="eAccBal" style="margin-top:3px"></div>
+    </div>
+    <div><label for="eD" data-i="date"></label><input type="date" id="eD" required></div>
+    <div class="w" id="eToWrap" hidden><label for="eToW" data-i="toWal"></label><select id="eToW"></select></div>
+    <div class="w"><label for="eNote" data-i="nt"></label><input id="eNote"></div>
+    <div class="w" id="eCarryWrap" hidden>
+      <label class="sw" style="margin:0"><input type="checkbox" id="eCarry"> <span data-i="incCarry"></span></label>
+    </div>
+    <div class="w" id="eExtraWrap" hidden>
+      <label class="sw" style="margin:0"><input type="checkbox" id="eExtra"> <span data-i="txExtraInc"></span></label>
+    </div>
+    <div class="w" id="eSpWrap">
+      <label class="sw" style="margin:0"><input type="checkbox" id="eSp"> <span data-i="spl"></span></label>
+      <div id="eSpW" hidden style="margin-top:6px"><input id="eSpN" data-p="splW"></div>
+    </div>
+    <div class="w">
+      <label data-i="rcp"></label>
+      <div class="mi" style="margin-top:0">
+        <input type="file" id="eR" accept="image/*" hidden>
+        <button type="button" class="btn g pb-btn" id="eRb"><span aria-hidden="true">📸</span> <span data-i="photoB"></span></button>
+        <button type="button" class="btn g" id="eRScan" hidden>✨ <span data-i="ocrScanBtn"></span></button>
+        <img id="eRp" class="th" hidden alt="">
+        <button type="button" class="btn d" id="eRx" hidden>✕</button>
+      </div>
+      <div class="ocr-status mu" id="eROcrStatus" hidden></div>
+    </div>
+    <div class="w sheet-foot"><button type="submit" class="btn" id="aeSubmit" style="width:100%" data-i="add"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dEE" class="sheet">
+  <form id="fEE" class="f">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="edE"></h2>
+      <button type="button" class="ic" id="eEX" aria-label="Close">✕</button>
+    </div>
+    <div><label for="eEA" data-i="amtS"></label><input type="number" id="eEA" required min="0.01" step="0.01" inputmode="decimal"></div>
+    <div><label for="eED" data-i="date"></label><input type="date" id="eED" required></div>
+    <div class="w" id="eECatWrap"><label for="eEC" data-i="cat"></label><select id="eEC"></select></div>
+    <div class="w"><label for="eEW" data-i="wal"></label><select id="eEW"></select></div>
+    <div class="w" id="eEToWrap" hidden><label for="eEToW" data-i="toWal"></label><select id="eEToW"></select></div>
+    <div class="w"><label for="eEN" data-i="nt"></label><input id="eEN"></div>
+    <div class="w sheet-foot"><button type="submit" class="btn" id="eeSubmit" style="width:100%" data-i="save"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dReconcile" class="sheet">
+  <form id="fReconcile" class="f">
+    <h2 class="w" id="recAccTitle" data-i="accReconcile"></h2>
+    <p class="w mu" data-i="recBalHint" style="margin:0"></p>
+    <div class="w"><label for="recBalIn" data-i="amtS"></label><input type="number" id="recBalIn" step="0.01" inputmode="decimal" required></div>
+    <div class="w mi">
+      <button type="submit" class="btn" style="flex:1" data-i="save"></button>
+      <button type="button" class="btn g" id="recBalX" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dPrompt" class="sheet">
+  <form id="fPrompt" class="f">
+    <h2 class="w" id="prTitle"></h2>
+    <p class="w mu" id="prMsg" style="margin:0"></p>
+    <div class="w"><input id="prIn" required autocomplete="off"></div>
+    <div class="w mi">
+      <button type="submit" class="btn" style="flex:1" data-i="promptOk"></button>
+      <button type="button" class="btn g" id="prX" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dAcc" class="sheet">
+  <form id="fAcc" class="f">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="accH"></h2>
+      <button type="button" class="ic" id="accX" aria-label="Close">✕</button>
+    </div>
+    <div class="w"><label for="accName" data-i="accName"></label><input id="accName" required></div>
+    <div><label for="accType" data-i="accType"></label><select id="accType"></select></div>
+    <div><label for="accCur" data-i="sCur"></label><select id="accCur"></select></div>
+    <div class="w" id="accSavKindWrap" hidden><label for="accSavKind" data-i="accSavKindLbl"></label><select id="accSavKind"></select></div>
+    <div class="w"><label for="accBal" data-i="accBal"></label><input type="number" id="accBal" step="0.01" value="0" inputmode="decimal"></div>
+    <div class="w"><button type="submit" class="btn" style="width:100%" data-i="add"></button></div>
+  </form>
+  <hr style="border:0;border-top:1px solid var(--br);margin:12px 0">
+  <div id="accList"></div>
+  <div style="margin-top:10px;text-align:end"><button type="button" class="btn g" id="accClose" data-i="closeB"></button></div>
+</dialog>
+
+<dialog id="dI">
+  <img id="dIm" alt="" style="max-width:100%;border-radius:8px">
+  <div style="margin-top:8px;text-align:end"><button type="button" class="btn" id="dIc" data-i="closeB"></button></div>
+</dialog>
+
+<dialog id="dNC" class="sheet">
+  <form id="fNC" class="f">
+    <h2 class="w" data-i="newCat2"></h2>
+    <div class="w"><label for="ncAr" data-i="ncAr"></label><input id="ncAr" required></div>
+    <div class="w"><label for="ncFr" data-i="ncFr"></label><input id="ncFr" required dir="ltr"></div>
+    <div class="w"><label for="ncG" data-i="ncG"></label><select id="ncG"></select></div>
+    <div class="w mi"><button type="submit" class="btn" data-i="save"></button><button type="button" class="btn g" id="ncX" data-i="cancel"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dSubEnv" class="sheet">
+  <form id="fSubEnv" class="f">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="subWalletTitle"></h2>
+      <button type="button" class="ic" id="subEnvX" aria-label="Close">✕</button>
+    </div>
+    <div class="w info-blk" style="margin-bottom:0">
+      <div class="mu" data-i="subWalletParent"></div>
+      <b id="subEnvParentName" style="font-size:1rem"></b>
+    </div>
+    <div class="w">
+      <label for="subEnvName" data-i="subWalletName"></label>
+      <input id="subEnvName" required data-p="subWalletNamePh">
+    </div>
+    <div class="w">
+      <label for="subEnvAlloc" data-i="subWalletAlloc"></label>
+      <input type="number" id="subEnvAlloc" min="0" step="0.01" inputmode="decimal" placeholder="0">
+    </div>
+    <div class="w mi">
+      <button type="submit" class="btn" style="flex:1" data-i="save"></button>
+      <button type="button" class="btn g" id="subEnvCancel" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dMoveEnv" class="sheet">
+  <form id="fMoveEnv" class="f">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="envMoveTitle"></h2>
+      <button type="button" class="ic" id="moveEnvX" aria-label="Close">✕</button>
+    </div>
+    <div class="w">
+      <label for="moveEnvFrom" data-i="envMoveFrom"></label>
+      <select id="moveEnvFrom" required></select>
+      <div class="mu nm" id="moveEnvAvail" style="margin-top:4px"></div>
+    </div>
+    <div class="w">
+      <label for="moveEnvTo" data-i="envMoveTo"></label>
+      <select id="moveEnvTo" required></select>
+    </div>
+    <div class="w">
+      <label for="moveEnvAmt" data-i="envMoveAmt"></label>
+      <input type="number" id="moveEnvAmt" required min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">
+    </div>
+    <div class="w mi">
+      <button type="submit" class="btn" id="moveEnvSubmit" style="flex:1" data-i="save"></button>
+      <button type="button" class="btn g" id="moveEnvCancel" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dEX" class="sheet">
+  <form id="fEX" class="f">
+    <h2 class="w" data-i="editX"></h2>
+    <div class="w"><label for="eXN" data-i="xN"></label><input id="eXN" required></div>
+    <div class="w"><label for="eXA" data-i="amtS"></label><input type="number" id="eXA" required min="0.01" step="0.01" inputmode="decimal"></div>
+    <div class="w">
+      <label for="eXC" data-i="cat"></label>
+      <div class="mi" style="margin-top:0"><select id="eXC"></select><button type="button" class="btn g" data-nc="eXC" data-i="newCat"></button></div>
+    </div>
+    <div><label for="eXFreq" data-i="xFreq"></label><select id="eXFreq"></select></div>
+    <div><label for="eXD" data-i="xDay"></label><input type="number" id="eXD" min="1" max="31" step="1" inputmode="numeric" placeholder="—"></div>
+    <div class="w mi"><button type="submit" class="btn" data-i="save"></button><button type="button" class="btn g" id="eXX" data-i="cancel"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dQ" class="sheet">
+  <form id="fQ">
+    <h2 data-i="qEdit"></h2>
+    <div id="qL"></div>
+    <div class="mi"><button type="button" class="btn g" id="qAdd" data-i="qAddB"></button></div>
+    <div class="mi"><button type="submit" class="btn" data-i="save"></button><button type="button" class="btn g" id="qX" data-i="cancel"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dRec">
+  <h2 data-i="recH"></h2>
+  <p class="mu" data-i="recWarn"></p>
+  <div class="rec-code" id="recKeyBox"></div>
+  <div class="bar">
+    <button type="button" class="btn g" id="recCopyBtn" data-i="recCopy"></button>
+    <button type="button" class="btn" id="recSavedBtn" data-i="recSaved"></button>
+  </div>
+  <div id="recVerifyWrap" hidden style="margin-top:10px">
+    <label for="recVerifyIn" data-i="recVerifyPrompt"></label>
+    <div class="mi">
+      <input id="recVerifyIn" dir="ltr" style="flex:1">
+      <button type="button" class="btn" id="recVerifyBtn" data-i="save"></button>
+    </div>
+    <div class="mu" id="recErr" style="color:var(--er)"></div>
+  </div>
+</dialog>
+
+<dialog id="dLegacyPin">
+  <form id="fLegacyPin" class="f">
+    <h2 class="w" data-i="legacyUpgradeTitle"></h2>
+    <p class="w mu" data-i="legacyUpgradeDesc"></p>
+    <div class="w"><label for="legOld" data-i="legacyPinOld"></label><input type="password" id="legOld" inputmode="numeric" maxlength="4" required></div>
+    <div><label for="legNew" data-i="pinNew"></label><input type="password" id="legNew" required></div>
+    <div><label for="legCfm" data-i="pinCfm"></label><input type="password" id="legCfm" required></div>
+    <div class="w mu" id="legErr" style="color:var(--er)"></div>
+    <div class="w"><button type="submit" class="btn" style="width:100%" data-i="legacyUpgradeBtn"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dRecover">
+  <form id="fRecover" class="f">
+    <h2 class="w" data-i="recH"></h2>
+    <p class="w mu" data-i="recEnterHint"></p>
+    <div class="w"><label for="recUKey" data-i="recH"></label><input id="recUKey" dir="ltr" required></div>
+    <div><label for="recUNew" data-i="pinNew"></label><input type="password" id="recUNew" required></div>
+    <div><label for="recUCfm" data-i="pinCfm"></label><input type="password" id="recUCfm" required></div>
+    <div class="w mu" id="recUErr" style="color:var(--er)"></div>
+    <div class="w mi">
+      <button type="submit" class="btn" data-i="recSubmit"></button>
+      <button type="button" class="btn g" id="recUX" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dConf" class="sheet">
+  <h2 data-i="confH"></h2>
+  <div id="confList"></div>
+  <div class="mi" style="margin-top:10px;justify-content:flex-end">
+    <button type="button" class="btn g" id="bConfSyncNow" data-i="confSyncNow"></button>
+    <button type="button" class="btn" id="confX" data-i="closeB"></button>
+  </div>
+</dialog>
+
+<dialog id="dlg">
+  <p id="dlgMsg" class="mu"></p>
+  <textarea id="ta" readonly></textarea>
+  <div style="margin-top:8px;text-align:end"><button type="button" class="btn" id="dc" data-i="closeB"></button></div>
+</dialog>
+
+<dialog id="dPrivacy" class="sheet">
+  <div class="row" style="border:0;padding:0 0 10px">
+    <h2 style="margin:0" data-i="mPrivacyPolicy"></h2>
+    <button type="button" class="ic" id="dPrivacyX" aria-label="Close">✕</button>
+  </div>
+  <div class="info-blk"><h3 data-i="priv1T" style="margin-top:0"></h3><p class="mu" data-i="priv1B"></p></div>
+  <div class="info-blk"><h3 data-i="priv2T" style="margin-top:0"></h3><p class="mu" data-i="priv2B"></p></div>
+  <div class="info-blk"><h3 data-i="priv3T" style="margin-top:0"></h3><p class="mu" data-i="priv3B"></p></div>
+  <div class="info-blk"><h3 data-i="priv4T" style="margin-top:0"></h3><p class="mu" data-i="priv4B"></p></div>
+  <div class="info-blk"><h3 data-i="priv5T" style="margin-top:0"></h3><p class="mu" data-i="priv5B"></p></div>
+  <div class="info-blk"><h3 data-i="priv6T" style="margin-top:0"></h3><p class="mu" data-i="priv6B"></p></div>
+  <div class="info-blk"><h3 data-i="priv7T" style="margin-top:0"></h3><p class="mu" data-i="priv7B"></p></div>
+  <div class="row" style="border:0;padding:10px 0 0">
+    <a href="./privacy.html" class="btn g" data-i="privFullDoc" style="text-decoration:none"></a>
+    <button type="button" class="btn" id="dPrivacyClose" data-i="closeB"></button>
+  </div>
+</dialog>
+
+<dialog id="dHelp" class="sheet">
+  <div class="row" style="border:0;padding:0 0 10px">
+    <h2 style="margin:0" data-i="mHelpCenter"></h2>
+    <button type="button" class="ic" id="dHelpX" aria-label="Close">✕</button>
+  </div>
+  <details class="help-acc" open><summary data-i="helpSec1T"></summary><p class="mu" data-i="helpSec1B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec2T"></summary><p class="mu" data-i="helpSec2B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec3T"></summary><p class="mu" data-i="helpSec3B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec4T"></summary><p class="mu" data-i="helpSec4B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec5T"></summary><p class="mu" data-i="helpSec5B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec6T"></summary><p class="mu" data-i="helpSec6B"></p></details>
+  <details class="help-acc"><summary data-i="helpSec7T"></summary><p class="mu" data-i="helpSec7B"></p></details>
+  <div style="margin-top:10px;text-align:end"><button type="button" class="btn" id="dHelpClose" data-i="closeB"></button></div>
+</dialog>
+
+<dialog id="dCopyright" class="sheet">
+  <div class="row" style="border:0;padding:0 0 10px">
+    <h2 style="margin:0" data-i="copyTitle"></h2>
+    <button type="button" class="ic" id="dCopyrightX" aria-label="Close">✕</button>
+  </div>
+  <div class="copy-box">
+    <strong style="font-size:1.05rem;color:var(--pr)" data-i="title">FlousPay</strong>
+    <div class="mu" data-i="copyVer" style="margin-top:2px"></div>
+    <div style="margin-top:8px;font-weight:600" data-i="copyOwner"></div>
+  </div>
+  <div class="info-blk"><p class="mu" data-i="copyTerms" style="margin:0"></p></div>
+  <div class="info-blk"><p class="mu" data-i="copyLibs" style="margin:0"></p></div>
+  <div style="margin-top:10px;text-align:end"><button type="button" class="btn" id="dCopyrightClose" data-i="closeB"></button></div>
+</dialog>
+
+<input type="file" id="fCsvIn" accept=".csv,text/csv,text/plain" hidden>
+<dialog id="dCsvImport" class="sheet">
+  <form id="fCsvImport" class="f">
+    <div class="w row" style="border:0;padding:0">
+      <h2 style="margin:0" data-i="csvImpTitle"></h2>
+      <button type="button" class="ic" id="csvImpX" aria-label="Close">✕</button>
+    </div>
+    <div class="w info-blk" style="margin-bottom:0">
+      <div id="csvImpSummary" style="font-weight:700;color:var(--pr)"></div>
+      <div id="csvImpSkip" class="mu" style="margin-top:2px"></div>
+    </div>
+    <div class="w csv-map-grid" id="csvMapGrid">
+      <div><label for="csvColDate" data-i="csvColDate"></label><select id="csvColDate"></select></div>
+      <div><label for="csvAmtMode" data-i="csvAmtModeLbl"></label><select id="csvAmtMode"></select></div>
+      <div id="csvColAmtWrap"><label for="csvColAmt" data-i="csvColAmt"></label><select id="csvColAmt"></select></div>
+      <div id="csvColDebitWrap" hidden><label for="csvColDebit" data-i="csvColDebit"></label><select id="csvColDebit"></select></div>
+      <div id="csvColCreditWrap" hidden><label for="csvColCredit" data-i="csvColCredit"></label><select id="csvColCredit"></select></div>
+      <div><label for="csvColNote" data-i="csvColNote"></label><select id="csvColNote"></select></div>
+      <div><label for="csvColCat" data-i="csvColCat"></label><select id="csvColCat"></select></div>
+    </div>
+    <div><label for="csvImpAcc" data-i="csvImpAcc"></label><select id="csvImpAcc"></select></div>
+    <div><label for="csvImpCat" data-i="csvImpCat"></label><select id="csvImpCat"></select></div>
+    <label class="w sw" style="margin:0"><input type="checkbox" id="csvImpAutoCat" checked> <span data-i="csvImpAutoCat"></span></label>
+    <label class="w sw" style="margin:0"><input type="checkbox" id="csvImpPosExp" checked> <span data-i="csvImpPosExp"></span></label>
+    <label class="w sw" style="margin:0"><input type="checkbox" id="csvImpDedup" checked> <span data-i="csvImpDedup"></span></label>
+    <div class="w">
+      <div class="mu" data-i="csvImpPreview" style="margin-bottom:6px"></div>
+      <div class="csv-prev-wrap" id="csvImpPreviewWrap"></div>
+    </div>
+    <div class="w mi">
+      <button type="submit" class="btn" id="csvImpOk" style="flex:1"></button>
+      <button type="button" class="btn g" id="csvImpCancel" data-i="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dMigSummary" class="sheet">
+  <div class="row" style="border:0;padding:0 0 8px">
+    <h2 style="margin:0" data-i="migSummaryTitle"></h2>
+    <button type="button" class="ic" id="migSummaryX" aria-label="Close">✕</button>
+  </div>
+  <div id="migSummaryBody" style="display:grid;gap:6px;font-size:.86rem"></div>
+  <div style="margin-top:12px">
+    <button type="button" class="btn" id="migSummaryClose" style="width:100%" data-i="closeB"></button>
+  </div>
+</dialog>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
